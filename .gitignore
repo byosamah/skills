@@ -1,15 +1,55 @@
-# Dependencies
-node_modules/
+# ---------------------------------------------------------------------------
+# ~/.claude/skills is a RUNTIME directory, written to by three systems:
+#   1. Claude Code        (skills you install or author)
+#   2. gstack             (garrytan/gstack, plus ~40 skills it installs)
+#   3. the ~/.agents farm (73 symlinks into ~/.agents/skills/)
+#
+# This repo publishes only the curated collection listed below. Everything
+# else is ignored BY DEFAULT, so anything a package manager drops in here
+# never shows up in `git status` and never gets published by accident.
+#
+# To publish a NEW skill: add a `!/its-name/` line to the allow-list.
+# That one deliberate step is the whole point.
+# ---------------------------------------------------------------------------
 
-# OS files
-.DS_Store
+# Ignore everything at the top level by default
+/*
 
-# Environment files
+# --- Allow-list: the published collection -----------------------------------
+!/.gitignore
+!/README.md
+!/_shared/
+!/claude-thinking/
+!/cloning/
+!/course-builder/
+!/docx/
+!/headshot-style-transfer/
+!/lemon-squeezy/
+!/marc-lou-mindset.skill
+!/mcp-builder/
+!/nano-banana-pro/
+!/pdf/
+!/pptx/
+!/react-best-practices/
+!/reflect/
+!/sora-2/
+!/spec-creator/
+!/veo-video-generator/
+!/xlsx/
+
+# --- Never publish, even from inside an allow-listed skill ------------------
 .env
 .env.local
 .env.*
-
-# Python cache
+.DS_Store
 __pycache__/
 *.pyc
 *.pyo
+node_modules/
+
+# Scratch output from skill runs
+*-workspace/
+
+# Packaged skill bundles are build artifacts, rebuild them from source
+/*.skill
+!/marc-lou-mindset.skill

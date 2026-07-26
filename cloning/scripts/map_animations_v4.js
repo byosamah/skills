@@ -17,6 +17,7 @@
             lenis: false,
             locomotiveScroll: false,
             animejs: false,
+            barba: false,
             detected: null
         },
         gsapConfig: {
@@ -131,6 +132,32 @@
             if (!result.library.detected) result.library.detected = 'animejs';
         }
     });
+
+    // ==========================================================================
+    // ES MODULE DETECTION FALLBACK
+    // ==========================================================================
+    // When GSAP is bundled as ES module (Vite/Webpack/Rollup), window.gsap is
+    // undefined. Flag for extract_js_animations.js deep bundle forensics.
+
+    if (typeof gsap === 'undefined') {
+        const gsapScript = scripts.find(s => {
+            const src = s.src.toLowerCase();
+            return src.includes('gsap') || src.includes('scrolltrigger') || src.includes('greensock');
+        });
+        if (gsapScript) {
+            result.gsapDetected = true;
+            result.gsapBundleUrl = gsapScript.src;
+            result.esModule = true;
+            result.note = "GSAP loaded as ES module — run extract_js_animations.js for full configs";
+        }
+    }
+
+    // Barba.js detection (page transitions)
+    const barbaScript = scripts.find(s => s.src.toLowerCase().includes('barba'));
+    if (barbaScript) {
+        result.library.barba = true;
+        result.barbaBundleUrl = barbaScript.src;
+    }
 
     // Check for Framer Motion data attributes
     if (document.querySelector('[data-framer], [data-framer-appear-id]')) {

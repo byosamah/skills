@@ -3,6 +3,7 @@ name: course-builder
 description: |
   Design, create, and launch online courses, live cohorts, and in-person workshops. Use when the user asks about: (1) Planning or structuring educational content (curriculum, modules, lessons), (2) Creating courses for sale (self-paced or cohort-based), (3) Planning workshops (online or in-person), (4) Pricing and marketing courses, (5) Choosing platforms for hosting courses, (6) Content production (videos, slides, materials), (7) Beta testing and launching courses, (8) Arabic/MENA market considerations for education. Triggers on: "help me create a course," "plan a workshop," "how should I structure my curriculum," "what platform should I use," "how do I price my course," "launch strategy for my course."
 context: fork
+effort: high
 ---
 
 # Course Builder

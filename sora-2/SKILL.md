@@ -1,8 +1,7 @@
 ---
 name: sora-2
 description: |
-  Generate professional-quality videos using OpenAI's Sora 2 and Sora 2 Pro APIs. This skill handles the complete video generation workflow from prompt crafting to downloading final videos. Use when: (1) User wants to create AI-generated videos, (2) User mentions Sora, text-to-video, or video generation, (3) User needs help writing video prompts, (4) User wants to generate Arabic or English video content, (5) User asks about video styles like cinematic, UGC, social media, commercial, or documentary, (6) User wants to remix or iterate on existing videos.
-context: fork
+  Generate professional-quality videos using OpenAI's Sora 2 and Sora 2 Pro APIs. This skill handles the complete video generation workflow from prompt crafting to downloading final videos. Use when: (1) User wants to create AI-generated videos, (2) User mentions Sora, text-to-video, or video generation, (3) User needs help writing video prompts, (4) User wants to generate Arabic or English video content, (5) User asks about video styles like cinematic, UGC, social media, commercial, or documentary, (6) User wants to remix, edit, or iterate on existing videos, (7) User mentions video ad, motion design, product video, animated content, or promotional video, (8) User wants to extend existing videos or create long-form content, (9) User asks about content creation, social media video production, or video campaigns, (10) User wants consistent characters/subjects across multiple video clips.
 ---
 
 # Sora 2 Video Generation
@@ -45,6 +44,9 @@ python scripts/sora_generate.py generate "A cat on a skateboard" -m sora-2 -d 4 
 
 # Production quality (sora-2-pro, $0.30/sec)
 python scripts/sora_generate.py generate "Cinematic sunset over mountains" -m sora-2-pro -d 8 --wait
+
+# Extend an existing video by 8 more seconds
+python scripts/sora_generate.py extend VIDEO_ID "She continues walking toward the sunset" -d 8 --wait
 ```
 
 **Output location:** `~/Desktop/sora-videos/`
@@ -53,30 +55,30 @@ python scripts/sora_generate.py generate "Cinematic sunset over mountains" -m so
 
 | Model | Best For | Resolutions | Cost |
 |-------|----------|-------------|------|
-| `sora-2` | Fast iteration, exploration, social media | 1280x720, 720x1280 | $0.10/sec |
-| `sora-2-pro` | Production, cinematic, high fidelity | 1280x720, 720x1280 | $0.30/sec |
-| `sora-2-pro` | Higher resolution production | 1024x1792, 1792x1024 | $0.50/sec |
+| `sora-2` | Fast iteration, social media | 1280x720, 720x1280 | $0.10/sec |
+| `sora-2-pro` | Production, cinematic | 1280x720, 720x1280 | $0.30/sec |
+| `sora-2-pro` | Higher resolution | 1024x1792, 1792x1024 | $0.50/sec |
+| `sora-2-pro` | Full 1080p production | 1920x1080, 1080x1920 | $0.70/sec |
 
-**Duration options:** 4, 8, or 12 seconds
+**Duration options:** 4, 8, 12, 16, or 20 seconds
 
-**🔊 Audio:** Sora automatically generates videos with synced audio. No separate audio parameter needed.
+**Audio:** Sora automatically generates videos with synced audio. No separate audio parameter needed.
 
-## New Features (sora.com Only)
+## Web-Only Features (sora.com)
 
 These features are available on sora.com (Pro users) but **NOT available via API**:
 
 | Feature | What It Does | API Support |
 |---------|--------------|-------------|
-| **Cameos** | Record yourself once, maintain appearance | ❌ Web only |
-| **Storyboard** | Up to 25-second videos with scene control | ❌ Web only |
-| **Stitching** | Native clip combining | ❌ Web only |
+| **Cameos** | Maintain human character appearance | Web only |
+| **Storyboard** | Up to 25-second videos with scene control | Web only |
+| **Stitching** | Native clip combining | Web only |
 
-⚠️ **For API users:** These features cannot be accessed programmatically. Use the chaining workflow below instead.
+---
 
 ## Workflow
 
 ### 1. Detect Video Style
-Before generating, identify the intended style from user request:
 
 | User Says | Style | Enhancement Approach |
 |-----------|-------|---------------------|
@@ -87,6 +89,7 @@ Before generating, identify the intended style from user request:
 | "interview", "documentary" | Documentary | Natural, observational |
 
 ### 2. Enhance the Prompt
+
 Transform user's basic idea into a complete video prompt. See [prompting-guide.md](references/prompting-guide.md) for templates.
 
 **Basic enhancement (all styles):**
@@ -108,27 +111,88 @@ python scripts/sora_generate.py generate "Enhanced prompt" --model sora-2 --seco
 
 **CLI Options:**
 - `--model`, `-m`: sora-2 or sora-2-pro
-- `--size`, `-s`: Resolution (e.g., 1280x720)
-- `--seconds`, `-d`: Duration (4, 8, 12)
+- `--size`, `-s`: Resolution (e.g., 1280x720, 1920x1080)
+- `--seconds`, `-d`: Duration (4, 8, 12, 16, 20)
 - `--image`, `-i`: Image reference for first frame
+- `--characters`, `-c`: Character IDs for consistent subjects (max 2)
 - `--wait`, `-w`: Wait for completion and auto-download
 - `--output`, `-o`: Custom output path
 
-### 4. Iterate with Remix
+### 4. Iterate
 
-Remix makes **controlled, targeted adjustments** to existing videos while preserving structure and composition. Think of it as "nudging" rather than regenerating.
+Three ways to refine videos, each for a different purpose:
 
-**For comprehensive templates and examples:** See [references/remix-guide.md](references/remix-guide.md)
-
+**Remix** — Creative changes (lighting, color, style). Anchored to original structure.
 ```bash
-# Basic remix
-python scripts/sora_generate.py remix VIDEO_ID "Same shot, change the cat to orange" --wait
-
-# With specific model
-python scripts/sora_generate.py remix VIDEO_ID "Same scene, warmer lighting" -m sora-2-pro --wait
+python scripts/sora_generate.py remix VIDEO_ID "Same shot, warmer lighting" --wait
 ```
 
-**The Anchor Pattern** - Every remix prompt should follow:
+**Edit** — Surgical fixes (remove object, fix artifact). Model auto-inferred.
+```bash
+python scripts/sora_generate.py edit VIDEO_ID "Remove the person in the background" --wait
+```
+
+**Extend** — Add more content seamlessly (up to 6 extensions, 120s total).
+```bash
+python scripts/sora_generate.py extend VIDEO_ID "The camera pulls back to reveal the cityscape" -d 8 --wait
+```
+
+---
+
+## Extending Videos (Long-Form Content)
+
+The Extensions API creates seamless continuations using the full video as context — dramatically better than manual frame chaining.
+
+```bash
+# Extend by 8 more seconds
+python scripts/sora_generate.py extend VIDEO_ID "She continues walking toward the sunset" -d 8 --wait
+
+# Chain multiple extensions (up to 6 = 120 seconds total)
+python scripts/sora_generate.py extend VIDEO_ID "Next scene: close-up of her expression" -d 4 --wait
+```
+
+**Key facts:**
+- Up to 6 extensions per video = 120 seconds maximum
+- Uses full video as context (much better continuity than frame extraction)
+- Same pricing as original generation
+- Each extension can have its own prompt and duration
+
+**For detailed guide:** See [references/extensions-guide.md](references/extensions-guide.md)
+
+**For legacy frame-chaining workflow:** See [references/ugc-chaining-guide.md](references/ugc-chaining-guide.md) (use when you need different models/resolutions between clips)
+
+---
+
+## Characters (Consistent Non-Human Subjects)
+
+Create reusable character identities from reference clips for consistency across multiple videos.
+
+```bash
+# Create character from a 2-4 second reference clip
+python scripts/sora_generate.py character-create VIDEO_ID
+
+# Use character(s) in generation (max 2)
+python scripts/sora_generate.py generate "The mascot dances on stage" --characters CHAR_ID_1 --wait
+
+# List saved characters
+python scripts/sora_generate.py character-list
+```
+
+**Limitations:**
+- Non-human subjects only via API (mascots, products, animated characters)
+- Reference clip should be 2-4 seconds
+- Max 2 character IDs per generation
+- Human character consistency requires sora.com Cameos (web only)
+
+**For detailed guide:** See [references/characters-guide.md](references/characters-guide.md)
+
+---
+
+## Remix Guide
+
+Remix makes **controlled, targeted adjustments** while preserving structure.
+
+**The Anchor Pattern** — Every remix prompt should follow:
 ```
 Same [what to keep], [what to change]
 ```
@@ -139,32 +203,86 @@ Same [what to keep], [what to change]
 | Change lighting | "Same framing, golden hour warm lighting" |
 | Change color | "Same shot, new palette: teal, coral, cream" |
 | Change subject | "Same scene, the red car becomes blue" |
-| Change speed | "Same action, slow motion at the jump" |
 
 **Golden rules:**
-- **ONE change at a time** - Multiple changes = unpredictable results
-- **Always anchor** - Start with "Same shot..." or "Same framing..."
-- **Chain for complex changes** - Remix → Remix → Remix sequentially
-- **When NOT to remix** - Use `generate` if keeping <50% of original
+- **ONE change at a time** — Multiple changes = unpredictable results
+- **Always anchor** — Start with "Same shot..." or "Same framing..."
+- **When NOT to remix** — Use `generate` if keeping <50% of original
 
-**Troubleshooting:**
+**For comprehensive templates:** See [references/remix-guide.md](references/remix-guide.md)
 
-| Issue | Solution |
-|-------|----------|
-| Too much changed | Add stronger anchor: "Keep exact same composition and lighting..." |
-| Nothing changed | Be more specific about what to change |
-| Weird artifacts | Try smaller change, or generate fresh |
+---
+
+## Using Image References
+
+Anchor the first frame with an existing image:
+
+```bash
+python scripts/sora_generate.py generate "She turns and smiles" --image ~/photo.jpg --wait
+```
+
+**CRITICAL: Image dimensions must EXACTLY match target video resolution!**
+
+| Size | Orientation | Models |
+|------|-------------|--------|
+| `720x1280` | Portrait (9:16) | sora-2, sora-2-pro |
+| `1280x720` | Landscape (16:9) | sora-2, sora-2-pro |
+| `1024x1792` | Tall portrait | sora-2-pro only |
+| `1792x1024` | Wide landscape | sora-2-pro only |
+| `1920x1080` | Full HD landscape | sora-2-pro only |
+| `1080x1920` | Full HD portrait | sora-2-pro only |
+
+**Check and resize (macOS):**
+```bash
+sips -g pixelWidth -g pixelHeight your_image.png
+sips -z 1280 720 input.jpg --out resized.jpg  # Landscape 1280x720
+sips -z 720 1280 input.jpg --out resized.jpg   # Portrait 720x1280
+```
+
+**Requirements:** JPEG, PNG, or WebP. No faces of real people (rejected by API).
+
+---
+
+## Arabic Content
+
+For Arabic-themed videos or dialogue, see [references/arabic-prompting.md](references/arabic-prompting.md).
+
+**Quick tips:**
+- Specify region: Gulf, Levantine, Egyptian, Maghreb
+- Keep Arabic dialogue short (3-5 words per beat)
+- Use **vowel elongation** (`مراااا` not `مرررة`) for natural Arabic sound
+- Add voice performance cues per scene for authentic delivery
+
+**For voice performance techniques, elongation rules, and the "magic line":** See the Arabic Voice Performance section in [references/arabic-prompting.md](references/arabic-prompting.md).
+
+## Dialogue & Lip Sync
+
+For lip sync prompting techniques (dialogue format, multilingual examples, timing tips): See [references/lip-sync-guide.md](references/lip-sync-guide.md).
+
+**Quick rule:** Include dialogue in both original language AND English translation, with timing cues per scene.
+
+---
 
 ## API Commands Reference
 
 ```bash
-# Check status of a job
+# Generate a video
+python scripts/sora_generate.py generate "prompt" -m sora-2 -d 8 --wait
+
+# Extend a video
+python scripts/sora_generate.py extend VIDEO_ID "continuation prompt" -d 8 --wait
+
+# Edit a video (surgical changes)
+python scripts/sora_generate.py edit VIDEO_ID "remove the background person" --wait
+
+# Remix a video (creative changes)
+python scripts/sora_generate.py remix VIDEO_ID "Same shot, warmer lighting" --wait
+
+# Check status
 python scripts/sora_generate.py status VIDEO_ID
 
-# Download completed video
+# Download completed video / thumbnail / spritesheet
 python scripts/sora_generate.py download VIDEO_ID
-
-# Download thumbnail or spritesheet
 python scripts/sora_generate.py download VIDEO_ID --variant thumbnail
 
 # List your videos
@@ -176,329 +294,12 @@ python scripts/sora_generate.py delete VIDEO_ID
 # Show models and pricing
 python scripts/sora_generate.py models
 
-# Extract last frame for chaining
+# Extract last frame for manual chaining
 python scripts/sora_generate.py extract-frame VIDEO_PATH --resize 720x1280
-```
 
-## UGC Chaining Workflow (Videos > 12 Seconds)
-
-For UGC testimonials, product demos, or story ads longer than 12 seconds, use the **Generate → Polish → Chain** workflow.
-
-**For complete guide with templates:** See [references/ugc-chaining-guide.md](references/ugc-chaining-guide.md)
-
-### Quick Workflow
-
-1. **Plan scenes** with timing (Scene 1: 0-8s, Scene 2: 8-16s, etc.)
-2. **Generate** each scene with `--wait`
-3. **Polish** with Remix (one change at a time)
-4. **Extract** last frame: `extract-frame VIDEO_PATH --resize 720x1280`
-5. **Generate next** scene with `--image last_frame.jpg`
-6. **Concatenate** with ffmpeg
-
-### Cost for Chained Videos (Standard Resolutions)
-
-| Length | Clips | sora-2 | sora-2-pro |
-|--------|-------|--------|------------|
-| 24 sec | 3 × 8s | $2.40 | $7.20 |
-| 30 sec | 3 × 10s | $3.00 | $9.00 |
-| 48 sec | 4 × 12s | $4.80 | $14.40 |
-
-*Note: For higher resolutions (1024x1792, 1792x1024), multiply sora-2-pro costs by ~1.67.*
-
-### ⚠️ Human Character Limitation
-
-**The API cannot maintain human face consistency across clips.** Each generation creates a different person.
-
-**Workarounds:**
-- Stay under 12 seconds (single clip)
-- Use silhouettes/backs to hide faces
-- Post-production face swap (Roop, DeepFaceLab)
-- For consistent humans, use sora.com web interface with Cameos (not API)
-
-## Using Image References
-
-Anchor the first frame with an existing image:
-
-```bash
-python scripts/sora_generate.py generate "She turns and smiles" --image ~/photo.jpg --wait
-```
-
-**⚠️ CRITICAL: Image dimensions must EXACTLY match target video resolution!**
-
-If you see: `"Inpaint image must match the requested width and height"` → your image dimensions don't match.
-
-**Allowed resolutions:**
-
-| Size | Orientation | Models |
-|------|-------------|--------|
-| `720x1280` | Portrait (9:16) | sora-2, sora-2-pro |
-| `1280x720` | Landscape (16:9) | sora-2, sora-2-pro |
-| `1024x1792` | Tall portrait | sora-2-pro only |
-| `1792x1024` | Wide landscape | sora-2-pro only |
-
-**Check your image dimensions:**
-```bash
-sips -g pixelWidth -g pixelHeight your_image.png
-```
-
-**Resize to exact dimensions (macOS):**
-```bash
-# Portrait 720x1280
-sips -z 1280 720 input.jpg --out resized.jpg
-
-# Landscape 1280x720
-sips -z 720 1280 input.jpg --out resized.jpg
-```
-
-**Other requirements:**
-- Formats: JPEG, PNG, WebP
-- No faces of real people (rejected by API)
-
-## Arabic Content
-
-For Arabic-themed videos or dialogue, see [arabic-prompting.md](references/arabic-prompting.md).
-
-**Quick tips:**
-- Specify region: Gulf, Levantine, Egyptian, Maghreb
-- Keep Arabic dialogue short (3-5 words per beat)
-- Include cultural markers appropriate to region
-- Describe modern OR traditional aesthetic
-
-**Example:**
-```
-Gulf modern: A young Emirati woman in designer abaya presents at a tech conference...
-```
-
-### 🔊 Arabic Voice Performance (CRITICAL for Natural Sound)
-
-*ℹ️ Note: This section covers prompt engineering techniques. Sora generates audio automatically based on your prompt—there are no separate voice or dialect API parameters.*
-
-**Problem:** Arabic text like `مرررة` gets read as separate sounds ("R-R-R-A") instead of stretched.
-
-**Solution:** Use vowel elongation + explicit performance cues.
-
-#### Add Global Voice Direction Block
-
-Include this near the top of your prompt:
-
-```
-AUDIO & VOICE PERFORMANCE (CRITICAL):
-- Natural Saudi Najdi/Gulf Arabic female voice
-- Expressive, emotional, conversational UGC tone (NOT robotic, NOT neutral)
-- Uses elongated sounds (مدّ) naturally when excited or frustrated
-- Rolls and stretches letters emotionally (especially ر، ا، ي)
-- Dynamic pitch variation: frustration → excitement → relief
-- Casual spoken Arabic, like TikTok/Snapchat storytelling
-- Slight breath, laughs, and vocal texture allowed
-- Avoid clipped syllables; words should flow and stretch naturally
-```
-
-#### Elongation Technique
-
-| ❌ Wrong | ✅ Correct | Why |
-|----------|-----------|-----|
-| `مرررة` | `مراااا` | Use vowel stretching, not consonant repetition |
-| `جوعاننن` | `جوعاااانة` | Stretch vowels for natural مدّ |
-| `أخيرررا` | `أخيييييرًا` | Extend the ي for emotional stretch |
-
-#### Performance Cues Per Scene
-
-Add emotional direction WITH each dialogue line:
-
-```
-SCENE 1 (0-3s):
-She speaks with frustration, dragging words slightly, sighing mid-sentence.
-Dialogue: "والله إني جوعاااانة… ومراااا تايهة، وش أبي آكُل؟"
-Performance: Stretch "جوعاااانة", slight pause after "والله", tired/annoyed tone.
-
-SCENE 2 (3-7s):
-She suddenly lights up, speaks faster, excited, smiling, eyes wide.
-Dialogue: "لين حلولو قالت لي: روحي هنااا! شاورما الكل يمدحها مراااا!"
-Performance: "هنااا" stretched with excitement, "مراااا" playful with rolled ر, rising pitch, almost laughing.
-```
-
-#### Magic Line (Add at End)
-
-```
-The Arabic dialogue should sound like a real Saudi influencer speaking casually to her phone camera, not like a voiceover artist.
-```
-
-#### Voice Performance Checklist
-
-| ✅ Use | ❌ Avoid |
-|--------|---------|
-| Vowel elongation: ااا / يي / وو | Consonant repetition: ررر / ننن |
-| Emotional cues: *sighs*, *laughs* | Neutral "TV commercial" voice |
-| Spoken dialect (عامية) | Perfect formal Arabic (فصحى) |
-| Performance notes per scene | Just text without delivery direction |
-
-## Adding Dialogue/Script for Lip Sync
-
-*ℹ️ Note: This section covers prompt engineering techniques for better lip sync results. The API doesn't have specific dialogue or voice parameters—you write the script directly in your prompt.*
-
-**CRITICAL:** When your video includes a person speaking, you MUST include the dialogue script directly in the prompt. This ensures:
-- Proper lip movements that match speech timing
-- Natural facial expressions during dialogue
-- Correct pacing for voiceover sync in post-production
-
-### Dialogue Format
-
-Include the script in both the **original language** AND **English translation** for each scene:
-
-```
-SCENE X (TIME):
-[Visual description]. Character speaks to camera: '[ORIGINAL LANGUAGE DIALOGUE]' ([English translation]).
-[Rest of scene description].
-```
-
-### Example: Arabic UGC Video
-
-```
-SCENE 1 (0-3 seconds):
-Close-up of young Saudi woman looking frustrated at camera. She speaks directly to camera saying 'والله إني جوعانة... وتايهة وش أبي آكل' (I'm starving and lost on what to eat). Coral backdrop, warm lighting, UGC selfie framing.
-
-SCENE 2 (3-7 seconds):
-Same woman, face transforms with joy. She speaks excitedly: 'لين حلولو قالت لي: روحي هنا!' (Halulu told me go here!). Teal backdrop, big smile.
-```
-
-### Example: English UGC Video
-
-```
-SCENE 1 (0-3 seconds):
-Young woman looks at camera frustrated. She says 'Okay so I was STARVING and had no idea what to eat...' Hand on stomach, scrolling phone.
-
-SCENE 2 (3-6 seconds):
-Her face lights up. She exclaims 'Then this app told me exactly where to go!' Excited pointing at phone.
-```
-
-### Example: Spanish Commercial
-
-```
-SCENE 1 (0-4 seconds):
-Chef in modern kitchen speaks to camera: '¿Quieres el secreto de una salsa perfecta?' (Want the secret to a perfect sauce?). Confident smile, warm lighting.
-```
-
-### Supported Languages
-
-Sora handles dialogue in any language. Always include:
-1. **Original script** in native characters (Arabic, Chinese, Korean, etc.)
-2. **English translation** in parentheses for context
-3. **Timing cues** to match scene duration
-
-### Tips for Better Lip Sync
-
-| Tip | Why |
-|-----|-----|
-| Keep dialogue short (3-7 words per beat) | Easier for AI to match lip movements |
-| Add emotion cues | "speaks excitedly", "says with relief" |
-| Match dialogue length to scene duration | 3 seconds ≈ 5-8 words |
-| Include pauses | "pauses, then says..." for natural rhythm |
-
-### Post-Production Workflow
-
-1. Generate video with dialogue in prompt (for lip sync)
-2. Record actual voiceover separately
-3. Sync voiceover to video in editing software
-4. The lip movements will match your recorded audio
-
----
-
-## Long-Form Video Generation (Beyond 12 Seconds)
-
-Sora's native limit is 12 seconds per generation.
-
-### ⚠️ CRITICAL: Human Character Limitation
-
-**Sora CANNOT maintain human character consistency across clips.**
-
-| Subject Type | Frame Reference | Consistency Across Clips |
-|--------------|-----------------|--------------------------|
-| Products/Objects | ✅ Works | ✅ Consistent |
-| Environments/Scenes | ✅ Works | ✅ Consistent |
-| **Human Characters** | ❌ **BLOCKED** | ❌ **Different person each time** |
-
-**Why?** Sora's moderation system blocks images containing human faces as input references. Text-based descriptions ("same woman from before") generate different people each generation.
-
-### Workarounds for Human Characters (API)
-
-1. **Stay under 12 seconds** - No chaining needed, single generation
-2. **Post-production face swap** - Generate all clips, then use AI face swap tool (Roop, DeepFaceLab) to replace faces with consistent "hero" face
-3. **Creative editing** - Use different characters as storytelling device, or cut between clips strategically
-4. **Silhouettes/backs** - Show character from behind or in shadow to hide face inconsistency
-5. **Use sora.com instead** - Cameos feature (web only) maintains character consistency, but requires manual workflow
-
----
-
-### For Non-Human Content (Products, Environments)
-
-For products, objects, or environmental shots, use the **last-frame reference technique**:
-
-### How It Works
-
-1. Generate first clip
-2. Extract the last frame as an image
-3. Use that frame as `--image` reference for the next clip
-4. Sora maintains visual consistency from the reference
-5. Concatenate all clips into one video
-
-### Workflow
-
-**Step 1: Generate first clip**
-```bash
-python scripts/sora_generate.py generate "Scene 1 prompt..." -d 4 --wait
-```
-
-**Step 2: Extract last frame**
-```bash
-ffmpeg -sseof -0.1 -i ~/Desktop/sora-videos/video1.mp4 -frames:v 1 -update 1 last_frame.jpg
-```
-
-**Step 3: Resize to match target resolution (CRITICAL)**
-
-⚠️ The frame MUST exactly match Sora's expected resolution or generation will fail.
-
-```bash
-# For portrait 720x1280
-sips -z 1280 720 last_frame.jpg --out last_frame_720x1280.jpg
-
-# For landscape 1280x720
-sips -z 720 1280 last_frame.jpg --out last_frame_1280x720.jpg
-```
-
-**Step 4: Generate next clip with frame reference**
-```bash
-python scripts/sora_generate.py generate "Scene 2 continues from previous..." --image last_frame_720x1280.jpg -d 4 --wait
-```
-
-**Step 5: Concatenate videos**
-```bash
-# Create file list
-echo "file 'video1.mp4'" > filelist.txt
-echo "file 'video2.mp4'" >> filelist.txt
-
-# Merge into single video
-ffmpeg -f concat -safe 0 -i filelist.txt -c copy final_video.mp4
-```
-
-### Tips for Visual Consistency
-
-| Tip | Why |
-|-----|-----|
-| Match lighting/background | Keep color palette consistent across prompts |
-| Extract frame at clean moment | Avoid motion blur, pick sharp frame |
-| Same environment description | Describe setting consistently across scenes |
-| Reference previous state | "The product continues rotating..." |
-
-### Example: Chaining Product Shots
-
-**Scene 1 prompt:**
-```
-Luxury perfume bottle rotating slowly on coral backdrop, studio lighting with soft reflections, editorial product photography.
-```
-
-**Scene 2 prompt (using last frame):**
-```
-Same perfume bottle from previous frame, continues rotating to reveal label, warm golden lighting transition, teal backdrop.
+# Character management
+python scripts/sora_generate.py character-create VIDEO_ID
+python scripts/sora_generate.py character-list
 ```
 
 ---
@@ -560,38 +361,68 @@ Audio: [brand-appropriate]
 | 4 sec | $0.40 | $1.20 |
 | 8 sec | $0.80 | $2.40 |
 | 12 sec | $1.20 | $3.60 |
+| 16 sec | $1.60 | $4.80 |
+| 20 sec | $2.00 | $6.00 |
 
-**Higher resolutions (1024x1792, 1792x1024) - sora-2-pro only:**
+**Higher resolutions (1024x1792, 1792x1024) — sora-2-pro only:**
 
 | Duration | sora-2-pro |
 |----------|------------|
 | 4 sec | $2.00 |
 | 8 sec | $4.00 |
 | 12 sec | $6.00 |
+| 16 sec | $8.00 |
+| 20 sec | $10.00 |
+
+**Full 1080p (1920x1080, 1080x1920) — sora-2-pro only:**
+
+| Duration | sora-2-pro |
+|----------|------------|
+| 4 sec | $2.80 |
+| 8 sec | $5.60 |
+| 12 sec | $8.40 |
+| 16 sec | $11.20 |
+| 20 sec | $14.00 |
+
+## Human Character Notes
+
+**Face images are now accepted as input references** — the API no longer blocks human faces in image-to-video or frame chaining workflows. This means:
+- Image-to-video with face photos works
+- Frame chaining across clips preserves reasonable face consistency
+- Extensions API continues seamlessly from human face videos
+
+**Consistency tips for multi-clip work:**
+- Use Extensions API first (best continuity — full video context)
+- Frame chaining with extracted last frame also works well
+- Keep lighting/wardrobe descriptions identical across prompts
+- For guaranteed consistency, sora.com Cameos (web only) is still the gold standard
 
 ## Troubleshooting
 
 | Issue | Solution |
 |-------|----------|
-| "Inpaint image must match..." | Resize image to exact target resolution (720x1280, 1280x720, etc.) using `sips -z HEIGHT WIDTH` |
+| "Inpaint image must match..." | Resize image to exact target resolution using `sips -z HEIGHT WIDTH` |
 | Lip sync drift | Shorten dialogue, add timing cues, reduce camera motion |
 | Floaty physics | Add weight descriptors, material properties |
 | Wrong framing | Specify shot type explicitly |
 | Cluttered audio | Use "subtle" or "distant" modifiers |
-| Rejected content | Check guardrails: no real people faces, copyrighted content, or 18+ |
+| Rejected content | Check guardrails: no public figures, copyrighted content, or 18+ |
 
 ## Guardrails
 
 The API enforces:
 - No 18+ content
 - No copyrighted characters/music
-- No real people (including public figures)
-- No face images of humans as input
+- No public figures (politicians, celebrities)
+- Face images of regular people ARE accepted as input (changed from earlier restrictions)
 
 ## Resources
 
-- **Full prompting guide:** [references/prompting-guide.md](references/prompting-guide.md)
-- **UGC chaining guide:** [references/ugc-chaining-guide.md](references/ugc-chaining-guide.md)
-- **Remix mastery guide:** [references/remix-guide.md](references/remix-guide.md)
+- **Prompting guide:** [references/prompting-guide.md](references/prompting-guide.md)
+- **Extensions guide:** [references/extensions-guide.md](references/extensions-guide.md)
+- **Characters guide:** [references/characters-guide.md](references/characters-guide.md)
+- **Lip sync guide:** [references/lip-sync-guide.md](references/lip-sync-guide.md)
+- **Remix guide:** [references/remix-guide.md](references/remix-guide.md)
+- **UGC chaining guide (legacy):** [references/ugc-chaining-guide.md](references/ugc-chaining-guide.md)
 - **Arabic content guide:** [references/arabic-prompting.md](references/arabic-prompting.md)
 - **Python script:** [scripts/sora_generate.py](scripts/sora_generate.py)

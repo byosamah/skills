@@ -5,7 +5,7 @@ Headshot Style Transfer
 Transfers the style (lighting, colors, composition) from a reference image
 to a person's photo while preserving their exact identity.
 
-Uses Gemini 3 Pro Image API with multi-image input.
+Uses Gemini 3.1 Flash Image API with multi-image input.
 """
 
 import os
@@ -22,7 +22,7 @@ from pathlib import Path
 # ============================================================================
 # These settings connect to Google's Gemini API for image generation
 API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
-MODEL_NAME = "gemini-3-pro-image-preview"
+MODEL_NAME = "gemini-3.1-flash-image-preview"
 
 # Default output location - images save to Desktop for easy access
 DEFAULT_OUTPUT_DIR = Path.home() / "Desktop" / "headshot-outputs"
@@ -105,7 +105,7 @@ def load_image_as_base64(image_path: str) -> tuple:
     return image_data, mime_type
 
 
-def build_style_transfer_prompt(strict_mode: bool = False) -> str:
+def build_style_transfer_prompt(strict_mode: bool = False, keep_expression: bool = False, match_pose: bool = False, bald: bool = False) -> str:
     """
     Build the prompt that tells the AI what to do with both images.
 
@@ -154,8 +154,30 @@ MUST PRESERVE EXACTLY FROM IMAGE 2 (CRITICAL):
 
 """
 
-    # Style transfer section - FULL style transfer including pose, clothing, expression
-    style_section = """
+    # Style transfer section - FULL style transfer including pose, clothing
+    if keep_expression:
+        style_section = """
+APPLY FROM IMAGE 1 (Style) - RECREATE EVERYTHING EXCEPT EXPRESSION:
+- The POSE and body position (how the person is standing/sitting, arm positions, gestures)
+- The CLOTHING style (recreate similar outfit, colors, accessories like hats, jewelry)
+- The lighting setup and direction
+- The color grading and tonal treatment
+- The background style (recreate the same or similar background)
+- The composition and framing approach
+- The overall photographic mood and atmosphere
+- The professional quality and finish
+
+CRITICAL - KEEP THE EXPRESSION FROM IMAGE 2:
+- PRESERVE the person's SMILE from Image 2 (do NOT make them serious)
+- Keep their natural, happy expression
+- The person should look like themselves, smiling naturally
+- Do NOT transfer the expression from Image 1
+
+Essentially, RECREATE Image 1's photographic setup but with Image 2's FACE AND SMILE.
+
+"""
+    else:
+        style_section = """
 APPLY FROM IMAGE 1 (Style) - RECREATE EVERYTHING:
 - The POSE and body position (how the person is standing/sitting, arm positions, gestures)
 - The CLOTHING style (recreate similar outfit, colors, accessories like hats, jewelry)
@@ -198,6 +220,34 @@ Any alteration to actual facial features is NOT acceptable.
 """
         identity_section = strict_addition + identity_section
 
+    # Bald preservation - critical for identity
+    if bald:
+        bald_addition = """
+
+CRITICAL - BALD HEAD PRESERVATION:
+The person in IMAGE 2 is BALD. This MUST be preserved exactly:
+- Do NOT add any hair to the head
+- Keep the EXACT bald/shaved head appearance
+- The scalp and head shape must remain identical
+- Do NOT give them the reference image's hair
+- Being bald is a KEY identity feature - preserve it exactly
+
+"""
+        identity_section = bald_addition + identity_section
+
+    # Match pose from reference while keeping expression
+    if match_pose and keep_expression:
+        pose_addition = """
+
+POSE + EXPRESSION COMBINATION:
+- MATCH the POSE from IMAGE 1 (head angle, body position, shoulders, how they're facing)
+- But KEEP the EXPRESSION (smile) from IMAGE 2
+- The person should be in the same POSITION as IMAGE 1 but with IMAGE 2's SMILE
+- Think: "Same body language and pose as reference, but smiling like in person photo"
+
+"""
+        style_section = pose_addition + style_section
+
     return prompt + identity_section + style_section + final_instruction
 
 
@@ -206,7 +256,10 @@ def style_transfer(
     person_path: str,
     output_path: str = None,
     resolution: str = "2K",
-    strict_mode: bool = False
+    strict_mode: bool = False,
+    keep_expression: bool = False,
+    match_pose: bool = False,
+    bald: bool = False
 ) -> dict:
     """
     Perform headshot style transfer.
@@ -258,8 +311,17 @@ def style_transfer(
     # ========================================================================
     # STEP 2: Build the prompt
     # ========================================================================
-    prompt = build_style_transfer_prompt(strict_mode=strict_mode)
-    print(f"Prompt built ({'strict mode' if strict_mode else 'standard mode'})")
+    prompt = build_style_transfer_prompt(strict_mode=strict_mode, keep_expression=keep_expression, match_pose=match_pose, bald=bald)
+    mode_desc = []
+    if strict_mode:
+        mode_desc.append("strict mode")
+    if keep_expression:
+        mode_desc.append("keep expression")
+    if match_pose:
+        mode_desc.append("match pose")
+    if bald:
+        mode_desc.append("bald preserved")
+    print(f"Prompt built ({', '.join(mode_desc) if mode_desc else 'standard mode'})")
 
     # ========================================================================
     # STEP 3: Build API request with BOTH images
@@ -374,6 +436,9 @@ def style_transfer(
         "path": str(output_path.absolute()),
         "resolution": resolution,
         "strict_mode": strict_mode,
+        "keep_expression": keep_expression,
+        "match_pose": match_pose,
+        "bald": bald,
         "text_response": text_response
     }
 
@@ -426,6 +491,21 @@ Examples:
         help="Extra emphasis on identity preservation"
     )
     parser.add_argument(
+        "--keep-smile",
+        action="store_true",
+        help="Keep the person's expression/smile instead of transferring from reference"
+    )
+    parser.add_argument(
+        "--match-pose",
+        action="store_true",
+        help="Match the pose/body position from reference while keeping person's expression"
+    )
+    parser.add_argument(
+        "--bald",
+        action="store_true",
+        help="Emphasize preserving bald/shaved head (prevents AI from adding hair)"
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
         help="Output result as JSON"
@@ -439,7 +519,10 @@ Examples:
         person_path=args.person,
         output_path=args.output,
         resolution=args.resolution,
-        strict_mode=args.strict
+        strict_mode=args.strict,
+        keep_expression=args.keep_smile,
+        match_pose=args.match_pose,
+        bald=args.bald
     )
 
     # Output results
@@ -450,8 +533,17 @@ Examples:
             print(f"\n Styled headshot saved!")
             print(f"   Path: {result['path']}")
             print(f"   Resolution: {result['resolution']}")
+            modes = []
             if result.get("strict_mode"):
-                print(f"   Mode: Strict (extra identity protection)")
+                modes.append("Strict identity protection")
+            if result.get("keep_expression"):
+                modes.append("Expression preserved")
+            if result.get("match_pose"):
+                modes.append("Pose matched")
+            if result.get("bald"):
+                modes.append("Bald preserved")
+            if modes:
+                print(f"   Mode: {', '.join(modes)}")
             if result.get("text_response"):
                 print(f"   Model notes: {result['text_response']}")
         else:

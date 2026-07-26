@@ -438,3 +438,70 @@ Audio: Café buzz, coffee machine, her energetic voice.
 | Oud/Bakhoor | Fragrant incense |
 | Narghile/Shisha | Water pipe |
 | Sadu | Bedouin weaving |
+
+---
+
+## Arabic Voice Performance (CRITICAL for Natural Sound)
+
+*Note: This section covers prompt engineering techniques. Sora generates audio automatically based on your prompt — there are no separate voice or dialect API parameters.*
+
+### The Problem
+
+Arabic text like `مرررة` gets read as separate sounds ("R-R-R-A") instead of stretched naturally.
+
+### The Solution: Vowel Elongation + Performance Cues
+
+#### Add Global Voice Direction Block
+
+Include this near the top of your prompt:
+
+```
+AUDIO & VOICE PERFORMANCE (CRITICAL):
+- Natural Saudi Najdi/Gulf Arabic female voice
+- Expressive, emotional, conversational UGC tone (NOT robotic, NOT neutral)
+- Uses elongated sounds (مدّ) naturally when excited or frustrated
+- Rolls and stretches letters emotionally (especially ر، ا، ي)
+- Dynamic pitch variation: frustration → excitement → relief
+- Casual spoken Arabic, like TikTok/Snapchat storytelling
+- Slight breath, laughs, and vocal texture allowed
+- Avoid clipped syllables; words should flow and stretch naturally
+```
+
+#### Elongation Technique
+
+| Wrong | Correct | Why |
+|-------|---------|-----|
+| `مرررة` | `مراااا` | Use vowel stretching, not consonant repetition |
+| `جوعاننن` | `جوعاااانة` | Stretch vowels for natural مدّ |
+| `أخيرررا` | `أخيييييرًا` | Extend the ي for emotional stretch |
+
+#### Performance Cues Per Scene
+
+Add emotional direction WITH each dialogue line:
+
+```
+SCENE 1 (0-3s):
+She speaks with frustration, dragging words slightly, sighing mid-sentence.
+Dialogue: "والله إني جوعاااانة… ومراااا تايهة، وش أبي آكُل؟"
+Performance: Stretch "جوعاااانة", slight pause after "والله", tired/annoyed tone.
+
+SCENE 2 (3-7s):
+She suddenly lights up, speaks faster, excited, smiling, eyes wide.
+Dialogue: "لين حلولو قالت لي: روحي هنااا! شاورما الكل يمدحها مراااا!"
+Performance: "هنااا" stretched with excitement, "مراااا" playful with rolled ر, rising pitch, almost laughing.
+```
+
+#### Magic Line (Add at End of Prompt)
+
+```
+The Arabic dialogue should sound like a real Saudi influencer speaking casually to her phone camera, not like a voiceover artist.
+```
+
+#### Voice Performance Checklist
+
+| Use | Avoid |
+|-----|-------|
+| Vowel elongation: ااا / يي / وو | Consonant repetition: ررر / ننن |
+| Emotional cues: *sighs*, *laughs* | Neutral "TV commercial" voice |
+| Spoken dialect (عامية) | Perfect formal Arabic (فصحى) |
+| Performance notes per scene | Just text without delivery direction |

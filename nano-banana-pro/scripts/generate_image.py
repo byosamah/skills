@@ -179,6 +179,7 @@ def determine_settings(prompt: str, context: dict = None) -> dict:
 def generate_image(
     prompt: str,
     input_image: str = None,
+    input_images: list = None,
     output_path: str = None,
     aspect_ratio: str = None,
     resolution: str = None,
@@ -194,13 +195,12 @@ def generate_image(
 
     This function supports TWO modes:
     1. TEXT-TO-IMAGE: Just provide a prompt to generate a new image
-    2. IMAGE EDITING: Provide both a prompt AND an input image to transform it
+    2. IMAGE EDITING: Provide both a prompt AND input image(s) to transform/reference
 
     Args:
         prompt: The image generation/editing prompt
-        input_image: Path to an input image for editing/transformation (optional)
-                     When provided, the prompt describes how to transform the image
-                     Example: "Transform this person into Superman"
+        input_image: Path to a single input image (backward compatible)
+        input_images: List of input image paths for multi-reference style guidance
         output_path: Where to save the image (optional, will auto-generate if not provided)
         aspect_ratio: Image aspect ratio (auto-detected if not provided)
         resolution: Image resolution - 1K, 2K, or 4K (auto-detected if not provided)
@@ -218,8 +218,11 @@ def generate_image(
         # Text-to-image (generate new image)
         generate_image("A sunset over mountains")
 
-        # Image editing (transform existing image)
+        # Image editing (single image)
         generate_image("Transform into Superman", input_image="photo.jpg")
+
+        # Multi-reference style (multiple images)
+        generate_image("A village scene", input_images=["ref1.png", "ref2.png"])
     """
     api_key = get_api_key()
     api_url = f"{API_BASE}/{MODEL_NAME}:generateContent"
@@ -252,25 +255,27 @@ def generate_image(
         return {"success": False, "error": f"Invalid resolution. Use one of: {RESOLUTIONS}"}
 
     # Build the parts list for the API request
-    # This will contain text prompt and optionally an input image
+    # This will contain text prompt and optionally input image(s)
     parts = [{"text": final_prompt}]
 
-    # If an input image is provided, load it and add to parts
-    # This enables IMAGE EDITING mode (image + text → new image)
-    if input_image:
-        try:
-            # Load and encode the input image as base64
-            image_base64, image_mime_type = load_image_as_base64(input_image)
+    # Consolidate all input images into a single list
+    all_images = []
+    if input_images:
+        all_images.extend(input_images)
+    elif input_image:
+        all_images.append(input_image)
 
-            # Add the image to the parts list
-            # The API expects: text prompt FIRST, then image(s)
+    # Load and add each input image to parts
+    for img_path in all_images:
+        try:
+            image_base64, image_mime_type = load_image_as_base64(img_path)
             parts.append({
                 "inline_data": {
                     "mime_type": image_mime_type,
                     "data": image_base64
                 }
             })
-            print(f"📷 Input image loaded: {input_image} ({image_mime_type})")
+            print(f"📷 Input image loaded: {img_path} ({image_mime_type})")
         except FileNotFoundError as e:
             return {"success": False, "error": str(e)}
         except Exception as e:
@@ -300,7 +305,7 @@ def generate_image(
             f"{api_url}?key={api_key}",
             headers={"Content-Type": "application/json"},
             json=request_body,
-            timeout=120
+            timeout=300
         )
         response.raise_for_status()
         result = response.json()
@@ -365,9 +370,9 @@ def main():
     parser.add_argument("prompt", help="Image generation/editing prompt")
     parser.add_argument("-o", "--output", help="Output file path")
 
-    # NEW: Input image for editing/transformation mode
-    parser.add_argument("-i", "--input-image", dest="input_image",
-                       help="Input image to edit/transform (enables image editing mode)")
+    # Input image(s) for editing/transformation mode (can specify multiple)
+    parser.add_argument("-i", "--input-image", dest="input_images", action="append",
+                       help="Input image to edit/transform (can specify multiple -i flags for style references)")
 
     parser.add_argument("-a", "--aspect-ratio", choices=ASPECT_RATIOS, help="Aspect ratio")
     parser.add_argument("-r", "--resolution", choices=RESOLUTIONS, default="2K", help="Resolution")
@@ -385,7 +390,7 @@ def main():
     
     result = generate_image(
         prompt=args.prompt,
-        input_image=args.input_image,  # NEW: Pass input image for editing mode
+        input_images=args.input_images,  # Supports multiple -i flags for style references
         output_path=args.output,
         aspect_ratio=args.aspect_ratio,
         resolution=args.resolution,

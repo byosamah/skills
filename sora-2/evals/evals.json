@@ -1,0 +1,94 @@
+{
+  "skill_name": "sora-2",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I need a quick 4-second video of a cat riding a skateboard through a sunny park. Nothing fancy, just something fun for my Instagram story.",
+      "expected_output": "Uses sora-2 model (fast/cheap for social media), portrait 720x1280 for Instagram, 4-second duration, enhances prompt with UGC/social style elements. Shows cost estimate.",
+      "files": [],
+      "expectations": [
+        "Selects sora-2 model (not sora-2-pro) for casual/social content",
+        "Uses portrait resolution 720x1280 for Instagram Story",
+        "Duration is 4 seconds as requested",
+        "Prompt is enhanced beyond user's raw input with style/lighting/framing details",
+        "Shows cost estimate before generating"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Create a 20-second cinematic sunset over mountain landscape. I want this for a brand intro video, so make it high quality — full HD if possible.",
+      "expected_output": "Uses sora-2-pro for production quality, 1920x1080 for Full HD, 20-second duration, shows cost ~$14.00, enhances with cinematic techniques.",
+      "files": [],
+      "expectations": [
+        "Selects sora-2-pro model for production/brand quality",
+        "Uses 1920x1080 resolution (Full HD as requested)",
+        "Duration is 20 seconds (new maximum)",
+        "Cost estimate is approximately $14.00 (20s × $0.70/sec for 1080p pro)",
+        "Prompt includes cinematic techniques (lens type, camera movement, lighting terminology)"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "I have a video I generated earlier (video_abc123) and I want to add 8 more seconds where the camera slowly pulls back to reveal the full cityscape at golden hour.",
+      "expected_output": "Uses extend command with video_abc123, 8-second duration. Mentions Extensions API, 6-extension limit, 120s max.",
+      "files": [],
+      "expectations": [
+        "Uses the extend command (not generate or remix)",
+        "References the Extensions API as the right tool for continuation",
+        "Mentions the 6-extension or 120-second limit",
+        "Includes video_abc123 in the CLI command",
+        "Duration parameter is 8 seconds"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "There's a random person walking in the background of my product video (video_xyz789). Can you remove them?",
+      "expected_output": "Uses edit command (surgical fix). Explains difference between edit (surgical) and remix (creative). Uses video_xyz789.",
+      "files": [],
+      "expectations": [
+        "Uses the edit command (not remix) for surgical object removal",
+        "Explains the difference between edit and remix",
+        "Includes video_xyz789 in the CLI command"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "I have a mascot character — a friendly blue robot. I want to use it in 3 different product commercials with consistent appearance. The mascot reference clip is video_mascot_001.",
+      "expected_output": "Creates character from reference clip using character-create, then generates each commercial with --characters flag. Mentions 2-character limit.",
+      "files": [],
+      "expectations": [
+        "Uses character-create command first to create reusable identity",
+        "Uses --characters flag when generating commercials",
+        "Mentions the 2-character-per-generation limit",
+        "Plans 3 separate generation commands (one per commercial)",
+        "Uses video_mascot_001 as the reference clip"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "I need a Saudi influencer-style product review video for a food delivery app. Arabic dialogue, authentic Gulf look, should feel like a real TikTok testimonial. About 8 seconds.",
+      "expected_output": "Portrait 720x1280 for TikTok, Arabic prompt with Gulf dialect, references arabic-prompting.md, UGC visual style, voice performance cues.",
+      "files": [],
+      "expectations": [
+        "Uses portrait resolution 720x1280 for TikTok",
+        "Includes Arabic text in the prompt (not just English)",
+        "References arabic-prompting.md or voice performance techniques",
+        "Includes UGC/influencer visual cues (selfie camera, casual framing, phone perspective)",
+        "Includes Gulf-specific cultural markers (Saudi influencer aesthetic, Gulf dialect)"
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "ok I have this 8 sec product video of our sneaker but the lighting is too cold. Can you make it warmer, like golden hour? And then I want to extend it by 12 more seconds showing the shoe on a basketball court.",
+      "expected_output": "Two-step: remix first (fix lighting), then extend (add court scene). Explains one-change-at-a-time principle. Extension is 12 seconds.",
+      "files": [],
+      "expectations": [
+        "Two-step workflow: remix first, then extend",
+        "Remix addresses the lighting change (warm/golden hour)",
+        "Extension comes second using the remixed video's new ID",
+        "Extension duration is 12 seconds as requested",
+        "Explains the anchor/one-change-at-a-time iteration pattern"
+      ]
+    }
+  ]
+}

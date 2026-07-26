@@ -7,6 +7,7 @@ description: |
   (5) User says "I have an idea" or describes a project concept
 context: fork
 model: opus
+effort: high
 ---
 
 # Spec Creator Skill

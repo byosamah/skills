@@ -83,21 +83,22 @@ MODELS = {
     },
     "sora-2-pro": {
         "name": "sora-2-pro",
-        "description": "Production quality, highest fidelity ($0.30-0.50/sec)",
-        "resolutions": ["1280x720", "720x1280", "1024x1792", "1792x1024"],
+        "description": "Production quality, highest fidelity ($0.30-0.70/sec)",
+        "resolutions": ["1280x720", "720x1280", "1024x1792", "1792x1024", "1920x1080", "1080x1920"],
         "price_per_second": 0.30,  # Base price for standard resolutions
-        # Higher resolutions (1024x1792, 1792x1024) cost $0.50/sec
         "price_by_resolution": {
             "1280x720": 0.30,
             "720x1280": 0.30,
             "1024x1792": 0.50,
             "1792x1024": 0.50,
+            "1920x1080": 0.70,
+            "1080x1920": 0.70,
         },
     },
 }
 
 # Valid durations in seconds
-VALID_DURATIONS = ["4", "8", "12"]
+VALID_DURATIONS = ["4", "8", "12", "16", "20"]
 
 
 def ensure_output_dir():
@@ -210,6 +211,7 @@ def generate_video(
     size: str = "1280x720",
     seconds: str = "4",
     image_reference: str = None,
+    characters: list = None,
 ) -> dict:
     """
     Generate a new video from a text prompt.
@@ -220,6 +222,7 @@ def generate_video(
         size: Video resolution (e.g., 1280x720, 720x1280)
         seconds: Video duration (4, 8, or 12)
         image_reference: Optional path to an image to use as the first frame
+        characters: Optional list of character IDs for consistent appearance (max 2)
 
     Returns:
         dict with video job info including 'id' and 'status'
@@ -249,7 +252,22 @@ def generate_video(
         "seconds": seconds,
     }
 
+    if characters:
+        if len(characters) > 2:
+            raise ValueError("Maximum 2 character IDs per generation")
+        data["characters"] = characters
+
     if image_reference:
+        # Auto-resize image if it doesn't match target resolution (crop, NEVER stretch)
+        import tempfile
+        img_w, img_h = get_image_dimensions(image_reference)
+        target_w, target_h = [int(x) for x in size.split("x")]
+        if img_w != target_w or img_h != target_h:
+            print(f"  Image is {img_w}x{img_h}, target is {target_w}x{target_h} — auto-resizing...")
+            tmp_path = tempfile.mktemp(suffix=".jpg")
+            smart_resize_image(image_reference, target_w, target_h, tmp_path)
+            image_reference = tmp_path
+
         # Use multipart form data for image upload
         files = {"input_reference": image_reference}
         return api_request("POST", "/videos", data=data, files=files)
@@ -365,7 +383,7 @@ def download_video(video_id: str, output_path: str = None, variant: str = "video
     return str(output_path)
 
 
-def remix_video(video_id: str, new_prompt: str) -> dict:
+def remix_video(video_id: str, new_prompt: str, model: str = None) -> dict:
     """
     Remix an existing video with modifications.
 
@@ -375,6 +393,7 @@ def remix_video(video_id: str, new_prompt: str) -> dict:
     Args:
         video_id: The ID of the completed video to remix
         new_prompt: Description of the change (e.g., "Change the cat to orange")
+        model: Optional model override (sora-2 or sora-2-pro)
 
     Returns:
         dict with new video job info
@@ -384,7 +403,93 @@ def remix_video(video_id: str, new_prompt: str) -> dict:
         - Be specific: "same shot, change palette to teal and rust"
         - Reference what to keep: "same lighting, new action: character waves"
     """
-    return api_request("POST", f"/videos/{video_id}/remix", data={"prompt": new_prompt})
+    data = {"prompt": new_prompt}
+    if model:
+        if model not in MODELS:
+            raise ValueError(f"Invalid model. Choose from: {list(MODELS.keys())}")
+        data["model"] = model
+    return api_request("POST", f"/videos/{video_id}/remix", data=data)
+
+
+def extend_video(video_id: str, prompt: str, seconds: str = "4") -> dict:
+    """
+    Extend an existing video with additional content.
+
+    The Extensions API creates seamless continuations using the full video
+    as context — much better continuity than frame extraction chaining.
+
+    Args:
+        video_id: The ID of the completed video to extend
+        prompt: Description of what happens next in the video
+        seconds: Duration of the extension (4, 8, 12, 16, or 20)
+
+    Returns:
+        dict with new video job info
+
+    Limits:
+        - Up to 6 extensions per video
+        - Maximum total duration: 120 seconds
+    """
+    if seconds not in VALID_DURATIONS:
+        raise ValueError(f"Invalid duration. Choose from: {VALID_DURATIONS}")
+
+    data = {"video": {"id": video_id}, "prompt": prompt, "seconds": seconds}
+    return api_request("POST", "/videos/extensions", data=data)
+
+
+def edit_video(video_id: str, prompt: str) -> dict:
+    """
+    Make targeted edits to an existing video.
+
+    Different from remix — edits are surgical modifications (remove object,
+    fix artifact) while remix is for creative changes (new lighting, style).
+    The model used is auto-inferred from the original video.
+
+    Args:
+        video_id: The ID of the video to edit
+        prompt: Description of the edit (e.g., "Remove the person in the background")
+
+    Returns:
+        dict with new video job info
+
+    """
+    data = {"video": {"id": video_id}, "prompt": prompt}
+    return api_request("POST", "/videos/edits", data=data)
+
+
+def create_character(video_id: str) -> dict:
+    """
+    Create a reusable character identity from a reference video clip.
+
+    Upload a 2-4 second clip showing the character, and get back a
+    reusable character ID for consistent appearance across generations.
+
+    Args:
+        video_id: The ID of a 2-4 second reference clip
+
+    Returns:
+        dict with character info including 'id'
+
+    Limitations:
+        - Primarily designed for non-human subjects (mascots, products, animated characters)
+        - Human faces may work (API restrictions relaxed as of March 2026) — test with your use case
+        - Reference clip should be 2-4 seconds
+        - Max 2 character IDs per generation
+
+    # TODO: Verify response shape from API
+    """
+    data = {"video": {"id": video_id}}
+    return api_request("POST", "/videos/characters", data=data)
+
+
+def list_characters() -> dict:
+    """
+    List all saved character identities.
+
+    Returns:
+        dict with 'data' array of character objects
+    """
+    return api_request("GET", "/videos/characters")
 
 
 def list_videos(limit: int = 20, after: str = None, order: str = "desc") -> dict:
@@ -447,6 +552,83 @@ def estimate_cost(model: str, seconds: str, resolution: str = None) -> float:
     return price_per_sec * int(seconds)
 
 
+def get_image_dimensions(image_path: str) -> tuple:
+    """Get width and height of an image using sips (macOS)."""
+    import subprocess
+    result = subprocess.run(
+        ["sips", "-g", "pixelWidth", "-g", "pixelHeight", str(image_path)],
+        capture_output=True, text=True
+    )
+    if result.returncode != 0:
+        raise Exception(f"sips failed: {result.stderr}")
+    width = int([l for l in result.stdout.split("\n") if "pixelWidth" in l][0].split()[-1])
+    height = int([l for l in result.stdout.split("\n") if "pixelHeight" in l][0].split()[-1])
+    return width, height
+
+
+def smart_resize_image(input_path: str, target_width: int, target_height: int, output_path: str) -> str:
+    """
+    Crop-then-scale an image to target dimensions. NEVER stretches.
+
+    First center-crops to match the target aspect ratio, then scales down.
+    This preserves faces and proportions — no distortion.
+
+    Args:
+        input_path: Source image path
+        target_width: Desired width (e.g., 720)
+        target_height: Desired height (e.g., 1280)
+        output_path: Where to save the result
+    """
+    import subprocess
+    import shutil
+
+    src_w, src_h = get_image_dimensions(input_path)
+    target_ratio = target_width / target_height
+    source_ratio = src_w / src_h
+
+    # If already the exact dimensions, just copy
+    if src_w == target_width and src_h == target_height:
+        if str(input_path) != str(output_path):
+            shutil.copy2(input_path, output_path)
+        return str(output_path)
+
+    # Step 1: CROP to match target aspect ratio (center crop, NO stretching)
+    if abs(source_ratio - target_ratio) > 0.01:  # aspect ratios differ
+        if source_ratio > target_ratio:
+            # Source is WIDER — crop sides, keep full height
+            crop_h = src_h
+            crop_w = int(src_h * target_ratio)
+        else:
+            # Source is TALLER — crop top/bottom, keep full width
+            crop_w = src_w
+            crop_h = int(src_w / target_ratio)
+
+        print(f"  Cropping {src_w}x{src_h} → {crop_w}x{crop_h} (center crop, no distortion)")
+        result = subprocess.run(
+            ["sips", "-c", str(crop_h), str(crop_w), str(input_path), "--out", str(output_path)],
+            capture_output=True, text=True
+        )
+        if result.returncode != 0:
+            raise Exception(f"sips crop failed: {result.stderr}")
+        crop_source = output_path
+    else:
+        crop_source = input_path
+
+    # Step 2: SCALE to exact target dimensions (aspect ratio already matches = no distortion)
+    print(f"  Scaling to {target_width}x{target_height}")
+    result = subprocess.run(
+        ["sips", "-z", str(target_height), str(target_width), str(crop_source), "--out", str(output_path)],
+        capture_output=True, text=True
+    )
+    if result.returncode != 0:
+        raise Exception(f"sips scale failed: {result.stderr}")
+
+    # Verify final dimensions
+    final_w, final_h = get_image_dimensions(output_path)
+    print(f"  Final: {final_w}x{final_h} ✓")
+    return str(output_path)
+
+
 def extract_frame(video_path: str, output_path: str = None, resize: str = None) -> str:
     """
     Extract the last frame from a video for chaining.
@@ -498,28 +680,16 @@ def extract_frame(video_path: str, output_path: str = None, resize: str = None) 
 
     print(f"Frame saved: {output_path}")
 
-    # Resize if requested
+    # Resize if requested (smart crop-then-scale, NEVER stretches)
     if resize:
-        # Parse resize format (WIDTHxHEIGHT)
         try:
             width, height = resize.lower().split("x")
             width, height = int(width), int(height)
         except ValueError:
             raise ValueError(f"Invalid resize format. Use WIDTHxHEIGHT (e.g., 720x1280)")
 
-        # sips uses height, width order for -z
-        resize_cmd = [
-            "sips", "-z", str(height), str(width),
-            str(output_path),
-            "--out", str(output_path)
-        ]
-
-        print(f"Resizing to {width}x{height}...")
-        result = subprocess.run(resize_cmd, capture_output=True, text=True)
-
-        if result.returncode != 0:
-            raise Exception(f"sips failed: {result.stderr}")
-
+        print(f"Smart resizing to {width}x{height} (crop + scale, no distortion)...")
+        smart_resize_image(str(output_path), width, height, str(output_path))
         print(f"Resized to: {width}x{height}")
 
     return str(output_path)
@@ -543,16 +713,21 @@ def print_models():
             print(f"  Price: ${info['price_per_second']:.2f}/second")
         print()
 
-    print("Durations: 4, 8, or 12 seconds")
+    print("Durations: 4, 8, 12, 16, or 20 seconds")
     print("\nCost examples (standard resolutions 1280x720, 720x1280):")
     for model in MODELS:
-        for duration in ["4", "8", "12"]:
+        for duration in VALID_DURATIONS:
             cost = estimate_cost(model, duration, "1280x720")
             print(f"  {model}, {duration}s: ${cost:.2f}")
 
     print("\nCost examples (higher resolutions 1024x1792, 1792x1024 - sora-2-pro only):")
-    for duration in ["4", "8", "12"]:
+    for duration in VALID_DURATIONS:
         cost = estimate_cost("sora-2-pro", duration, "1024x1792")
+        print(f"  sora-2-pro, {duration}s: ${cost:.2f}")
+
+    print("\nCost examples (full 1080p 1920x1080, 1080x1920 - sora-2-pro only):")
+    for duration in VALID_DURATIONS:
+        cost = estimate_cost("sora-2-pro", duration, "1920x1080")
         print(f"  sora-2-pro, {duration}s: ${cost:.2f}")
 
 
@@ -599,6 +774,8 @@ Examples:
     gen_parser.add_argument("--seconds", "-d", default="4", choices=VALID_DURATIONS,
                            help="Duration in seconds (default: 4)")
     gen_parser.add_argument("--image", "-i", help="Path to image for first frame reference")
+    gen_parser.add_argument("--characters", "-c", nargs="+",
+                           help="Character IDs for consistent appearance (max 2)")
     gen_parser.add_argument("--wait", "-w", action="store_true",
                            help="Wait for completion and download")
     gen_parser.add_argument("--output", "-o", help="Output path (only with --wait)")
@@ -619,6 +796,8 @@ Examples:
     remix_parser = subparsers.add_parser("remix", help="Remix an existing video")
     remix_parser.add_argument("video_id", help="Video ID to remix")
     remix_parser.add_argument("prompt", help="Description of the change")
+    remix_parser.add_argument("--model", "-m", choices=list(MODELS.keys()),
+                             help="Model override")
     remix_parser.add_argument("--wait", "-w", action="store_true",
                              help="Wait for completion and download")
 
@@ -641,6 +820,29 @@ Examples:
     extract_parser.add_argument("--resize", "-r",
                                 help="Resize to Sora resolution (e.g., 720x1280, 1280x720)")
 
+    # Extend command
+    extend_parser = subparsers.add_parser("extend", help="Extend an existing video")
+    extend_parser.add_argument("video_id", help="Video ID to extend")
+    extend_parser.add_argument("prompt", help="Description of what happens next")
+    extend_parser.add_argument("--seconds", "-d", default="4", choices=VALID_DURATIONS,
+                               help="Duration of extension (default: 4)")
+    extend_parser.add_argument("--wait", "-w", action="store_true",
+                               help="Wait for completion and download")
+
+    # Edit command
+    edit_parser = subparsers.add_parser("edit", help="Make targeted edits to a video")
+    edit_parser.add_argument("video_id", help="Video ID to edit")
+    edit_parser.add_argument("prompt", help="Description of the edit")
+    edit_parser.add_argument("--wait", "-w", action="store_true",
+                             help="Wait for completion and download")
+
+    # Character commands
+    char_create_parser = subparsers.add_parser("character-create",
+                                                help="Create a reusable character from a reference clip")
+    char_create_parser.add_argument("video_id", help="Video ID of 2-4 second reference clip")
+
+    subparsers.add_parser("character-list", help="List saved characters")
+
     args = parser.parse_args()
 
     if not args.command:
@@ -661,6 +863,7 @@ Examples:
                 size=args.size,
                 seconds=args.seconds,
                 image_reference=args.image,
+                characters=args.characters,
             )
 
             video_id = result["id"]
@@ -689,7 +892,7 @@ Examples:
             print(f"Remixing video {args.video_id}...")
             print(f"  Change: {args.prompt}")
 
-            result = remix_video(args.video_id, args.prompt)
+            result = remix_video(args.video_id, args.prompt, model=getattr(args, 'model', None))
             new_id = result["id"]
             print(f"\nNew video job started: {new_id}")
 
@@ -699,6 +902,57 @@ Examples:
                 print("\nDownloading remixed video...")
                 path = download_video(new_id)
                 print(f"\nDone! Video saved to: {path}")
+
+        elif args.command == "extend":
+            print(f"Extending video {args.video_id}...")
+            print(f"  Continuation: {args.prompt[:100]}{'...' if len(args.prompt) > 100 else ''}")
+            print(f"  Extension duration: {args.seconds}s")
+            print()
+
+            result = extend_video(args.video_id, args.prompt, args.seconds)
+            new_id = result["id"]
+            print(f"Extension job started: {new_id}")
+
+            if args.wait:
+                print("\nWaiting for completion...")
+                wait_for_completion(new_id)
+                print("\nDownloading extended video...")
+                path = download_video(new_id)
+                print(f"\nDone! Video saved to: {path}")
+
+        elif args.command == "edit":
+            print(f"Editing video {args.video_id}...")
+            print(f"  Edit: {args.prompt[:100]}{'...' if len(args.prompt) > 100 else ''}")
+            print()
+
+            result = edit_video(args.video_id, args.prompt)
+            new_id = result["id"]
+            print(f"Edit job started: {new_id}")
+
+            if args.wait:
+                print("\nWaiting for completion...")
+                wait_for_completion(new_id)
+                print("\nDownloading edited video...")
+                path = download_video(new_id)
+                print(f"\nDone! Video saved to: {path}")
+
+        elif args.command == "character-create":
+            print(f"Creating character from video {args.video_id}...")
+            result = create_character(args.video_id)
+            print(f"Character created!")
+            print(json.dumps(result, indent=2))
+
+        elif args.command == "character-list":
+            result = list_characters()
+            characters = result.get("data", [])
+            if not characters:
+                print("No characters found.")
+            else:
+                print(f"\n{'ID':<50} {'Created'}")
+                print("-" * 70)
+                for c in characters:
+                    created = datetime.fromtimestamp(c.get("created_at", 0)).strftime("%Y-%m-%d %H:%M")
+                    print(f"{c['id']:<50} {created}")
 
         elif args.command == "list":
             result = list_videos(limit=args.limit, after=args.after)

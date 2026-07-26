@@ -1,12 +1,16 @@
-# UGC Chaining Guide: Videos Longer Than 12 Seconds
+# UGC Chaining Guide: Videos Longer Than 20 Seconds
 
-Create professional UGC content beyond Sora's 12-second limit using the Generate → Polish → Chain workflow.
+Create professional UGC content beyond Sora's single-clip limit using chaining workflows.
+
+> **Recommended: Use the Extensions API first.** The Extensions API (`extend` command) creates seamless continuations using the full video as context — much better quality than manual frame chaining. See [extensions-guide.md](extensions-guide.md).
+>
+> **Use this manual chaining guide when:** you need different models/resolutions between clips, need to mix generated and real footage, or have hit the 6-extension / 120-second limit.
 
 ## Philosophy
 
-**The Problem:** Sora API limits each generation to 12 seconds max.
+**The Problem:** A single Sora generation is limited to 20 seconds max.
 
-**The Solution:** Chain multiple clips using last-frame references to create seamless longer videos.
+**The Solution:** Chain multiple clips using last-frame references or the Extensions API.
 
 ```
 Scene 1 (Generate) → Remix (Polish) → Extract Frame → Scene 2 (Generate with frame) → ...
@@ -133,23 +137,20 @@ ffmpeg -f concat -safe 0 -i filelist.txt -c copy final_video.mp4
 
 ---
 
-## ⚠️ Human Character Consistency (API Limitation)
+## Human Character Consistency (Updated March 2026)
 
-**The Problem:** Sora API blocks face images as input → each clip generates a different person.
+**Good news:** The API now accepts human face images as input references. Face chaining across clips works!
 
-**Why this happens:**
-- Sora's moderation blocks human face images as references
-- Text descriptions ("same woman") don't maintain consistency
-- Each generation is independent
+**What this means for chaining:**
+- Extract last frame → use as image reference → next clip preserves reasonable face consistency
+- Extensions API provides even better continuity (uses full video context, not just a frame)
+- No more workarounds needed for basic face consistency
 
-**API Workarounds:**
-
-1. **Stay under 12 seconds** - Single clip, no chaining needed
-2. **Silhouettes/Backs** - Show character from behind to hide face changes
-3. **Post-Production Face Swap** - Generate all clips, then use AI face swap (Roop, DeepFaceLab) to unify faces
-4. **Products/Objects** - For non-human content, frame chaining works perfectly
-
-**Note:** Cameos (sora.com web feature) maintains character consistency but is **NOT available via API**. If you need consistent human characters across clips, you must use the sora.com web interface manually.
+**Best practices for multi-clip human consistency:**
+1. **Use Extensions API first** — best continuity, full video context
+2. **Frame chaining** — extract last frame, use as `--image` for next clip
+3. **Keep descriptions consistent** — same wardrobe, lighting, background across prompts
+4. **Cameos** (sora.com, web only) — still the gold standard for guaranteed human consistency
 
 ---
 

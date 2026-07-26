@@ -33,7 +33,7 @@ cp -r skills/* ~/.claude/skills/
 
 | Skill | Description |
 |-------|-------------|
-| **[nano-banana-pro](./nano-banana-pro)** | Generate AND edit images using Gemini 3 Pro Image - create visuals, transform photos, apply style transfers |
+| **[nano-banana](./nano-banana)** | Generate AND edit images using Gemini 3.1 Flash Image (Nano Banana 2) - create visuals, transform photos, apply style transfers |
 | **[sora-2](./sora-2)** | Generate professional videos using OpenAI's Sora 2 API with intelligent prompt enhancement |
 | **[veo-video-generator](./veo-video-generator)** | Generate videos using Google VEO 3.1 (Standard or Fast) for animations, explainers, motion graphics |
 | **[headshot-style-transfer](./headshot-style-transfer)** | Apply portrait style from a reference image while preserving exact face and features |

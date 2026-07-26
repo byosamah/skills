@@ -1,6 +1,7 @@
 ---
 name: reflect
 description: Self-improving skill system - analyze conversations and update skills with learnings
+effort: medium
 ---
 
 # Reflect Skill

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Scroll Animation Video Recorder (v3.0)
+Scroll Animation Video Recorder (v4.0)
 
 Records a video of a webpage scrolling from top to bottom.
 This allows Gemini to "see" scroll-triggered animations.
@@ -44,6 +44,7 @@ async def record_scroll_animation(
     scroll_duration: int = 10,
     viewport_width: int = 1440,
     viewport_height: int = 900,
+    device_scale_factor: int = 2,
     headless: bool = True
 ):
     """
@@ -55,6 +56,7 @@ async def record_scroll_animation(
         scroll_duration: How long the scroll should take (seconds)
         viewport_width: Browser viewport width
         viewport_height: Browser viewport height
+        device_scale_factor: DPI scale (2 for Retina)
         headless: Run browser without GUI (True for server/CI)
 
     Returns:
@@ -69,6 +71,7 @@ async def record_scroll_animation(
         # Create a new context with video recording
         context = await browser.new_context(
             viewport={"width": viewport_width, "height": viewport_height},
+            device_scale_factor=device_scale_factor,
             record_video_dir=str(Path(output_path).parent),
             record_video_size={"width": viewport_width, "height": viewport_height}
         )
@@ -76,10 +79,15 @@ async def record_scroll_animation(
         page = await context.new_page()
 
         print(f"[2/5] Navigating to {url}...")
-        await page.goto(url, wait_until="networkidle")
+        try:
+            await page.goto(url, wait_until="networkidle", timeout=15000)
+        except Exception:
+            # Fallback: networkidle times out on sites with persistent connections (Webflow, etc.)
+            print("       networkidle timed out, using domcontentloaded fallback...")
+            await page.goto(url, wait_until="domcontentloaded", timeout=30000)
 
-        # Wait for any initial animations to complete
-        await page.wait_for_timeout(2000)
+        # Wait for page to fully render (fonts, images, animations init)
+        await page.wait_for_timeout(3000)
 
         print(f"[3/5] Getting page dimensions...")
         # Get the full page height
@@ -145,7 +153,7 @@ async def record_scroll_animation(
 async def record_hover_interactions(
     url: str,
     output_path: str,
-    elements_to_hover: list | None = None,
+    elements_to_hover: list = None,
     headless: bool = True
 ):
     """
@@ -166,7 +174,9 @@ async def record_hover_interactions(
             ".product-card",
             ".card",
             ".nav-link",
-            ".social-icon"
+            ".social-icon",
+            "[class*='card']",
+            "[class*='btn']"
         ]
 
     print(f"[1/4] Launching browser for hover recording...")
@@ -176,6 +186,7 @@ async def record_hover_interactions(
 
         context = await browser.new_context(
             viewport={"width": 1440, "height": 900},
+            device_scale_factor=2,
             record_video_dir=str(Path(output_path).parent),
             record_video_size={"width": 1440, "height": 900}
         )
@@ -183,8 +194,12 @@ async def record_hover_interactions(
         page = await context.new_page()
 
         print(f"[2/4] Navigating to {url}...")
-        await page.goto(url, wait_until="networkidle")
-        await page.wait_for_timeout(2000)
+        try:
+            await page.goto(url, wait_until="networkidle", timeout=15000)
+        except Exception:
+            print("       networkidle timed out, using domcontentloaded fallback...")
+            await page.goto(url, wait_until="domcontentloaded", timeout=30000)
+        await page.wait_for_timeout(3000)
 
         print(f"[3/4] Recording hover interactions...")
 
@@ -193,7 +208,7 @@ async def record_hover_interactions(
                 elements = await page.query_selector_all(selector)
                 print(f"       Found {len(elements)} elements matching '{selector}'")
 
-                for _, el in enumerate(elements[:5]):  # Limit to 5 per selector
+                for el in elements[:5]:  # Limit to 5 per selector
                     # Check if element is visible
                     is_visible = await el.is_visible()
                     if not is_visible:
@@ -258,6 +273,12 @@ def main():
         action="store_true",
         help="Show browser window (not headless)"
     )
+    parser.add_argument(
+        "--retina",
+        action="store_true",
+        default=True,
+        help="Use 2x DPI for Retina quality (default: True)"
+    )
 
     args = parser.parse_args()
 
@@ -275,6 +296,7 @@ def main():
             url=args.url,
             output_path=args.output,
             scroll_duration=args.duration,
+            device_scale_factor=2 if args.retina else 1,
             headless=not args.visible
         ))
 

@@ -157,7 +157,7 @@
             };
 
             // Store SVG HTML only if it's not too large (< 3KB)
-            if (svgSize < 3000) {
+            if (svgSize < 20000) {
                 iconData.html = svgHtml;
             } else {
                 iconData.html = '[too large - ' + svgSize + ' bytes]';
@@ -187,7 +187,10 @@
                 className: className,
                 sizeBytes: svgSize,
                 pathCount: svg.querySelectorAll('path').length,
-                isBackground: svg.closest('[class*="background"], [class*="hero"], [class*="bg-"]') !== null
+                isBackground: svg.closest('[class*="background"], [class*="hero"], [class*="bg-"]') !== null,
+                html: svg.outerHTML.slice(0, 20000),
+                context: svg.closest('section')?.id || svg.closest('[class]')?.className?.split(' ')[0] || 'unknown',
+                role: 'decorative-shape'
             });
         }
     });
@@ -307,8 +310,8 @@
         result.summary.note = 'Limited to first 30 icons. Total: ' + result.statistics.iconSvgs;
     }
 
-    if (result.decorativeSvgs.length > 10) {
-        result.decorativeSvgs = result.decorativeSvgs.slice(0, 10);
+    if (result.decorativeSvgs.length > 25) {
+        result.decorativeSvgs = result.decorativeSvgs.slice(0, 25);
     }
 
     return result;
